@@ -179,7 +179,6 @@ export function stepWorld(world, dt) {
           if(d<r.radius && spd>90) b.orbiting+=sdt; else b.orbiting=Math.max(0,b.orbiting-sdt*0.5);
         }
       }
-      if(world.wind) b.vx += world.wind*sdt;
       b.vx*= (1-0.02*sdt*10); b.av*= (1-0.4*sdt);
       // hard speed caps: <= ~10px per substep for anything, so nothing can tunnel through floors or walls
       const MAXV=1250; b.vx=Math.max(-MAXV,Math.min(MAXV,b.vx)); b.vy=Math.max(-MAXV,Math.min(MAXV,b.vy));
@@ -193,7 +192,7 @@ export function stepWorld(world, dt) {
       const pa=local(a,j.ax,j.ay), pb=local(b,j.bx,j.by);
       const dx=pb.x-pa.x, dy=pb.y-pa.y, d=Math.hypot(dx,dy)||0.001;
       const diff=(d-j.rest)/d;
-      if(Math.abs(d-j.rest)> (j.breakDist||26) && j.breakable){ world.joints.splice(world.joints.indexOf(j),1); world.stats.jointsBroken++; world.spawnSparks(pa.x,pa.y,6,'#ffe08a'); continue; }
+      if(Math.abs(d-j.rest)> (j.breakDist||26) && j.breakable){ world.joints.splice(world.joints.indexOf(j),1); world.spawnSparks(pa.x,pa.y,6,'#ffe08a'); continue; }
       const corr=diff*0.5*j.stiff;
       const ti=a.inv+b.inv; if(ti===0) continue;
       a.x+=dx*corr*(a.inv/ti)*2*0.5; a.y+=dy*corr*(a.inv/ti);

@@ -9,23 +9,25 @@ const cv=document.getElementById('game'), ctx=cv.getContext('2d');
 cv.width=W; cv.height=H;
 const world=new World();
 world.onBoom=()=>sfxBoom();
-world.onBreak=(kind)=>sfxBreak(kind);
+let lastBreakSfx=0;
+world.onBreak=(kind)=>{ const n=performance.now(); if(n-lastBreakSfx<70) return; lastBreakSfx=n; sfxBreak(kind); };
 const _win=world.winChallenge.bind(world); world.winChallenge=(t)=>{ const was=world.challengeDone; _win(t); if(!was&&world.challengeDone) sfxWin(); };
 let tool='box', matKey='wood', linkFirst=null, drag=null, dragOff={x:0,y:0}, mouse={x:0,y:0};
 const $=id=>document.getElementById(id);
 // toolbar
 for(const t of TOOLS){ const d=document.createElement('div'); d.className='tool'+(t.id===tool?' on':''); d.innerHTML=`<span class="ic">${t.icon}</span>${t.label}<small>${t.key}</small>`; d.onclick=()=>setTool(t.id); d.dataset.tool=t.id; $('tools').appendChild(d); }
-function setTool(id){ tool=id; linkFirst=null; document.querySelectorAll('.tool').forEach(e=>e.classList.toggle('on',e.dataset.tool===id)); }
+function setTool(id){ tool=id; linkFirst=null; clearDrag(); document.querySelectorAll('.tool').forEach(e=>e.classList.toggle('on',e.dataset.tool===id)); }
+function clearDrag(){ drag=null; dragPrev=null; dragVel={x:0,y:0}; }
 for(const k of Object.keys(MATERIALS)){ const b=document.createElement('button'); b.textContent=MATERIALS[k].name; b.style.borderColor=MATERIALS[k].edge; if(k===matKey)b.classList.add('on'); b.onclick=()=>{matKey=k; document.querySelectorAll('#mats button').forEach(e=>e.classList.remove('on')); b.classList.add('on');}; $('mats').appendChild(b); }
 for(const c of CHALLENGES){ const b=document.createElement('button'); b.textContent=`${c.name} — ${c.desc}`; b.onclick=()=>{ startChallenge(c.id); }; b.id='chal-'+c.id; $('chals').appendChild(b); }
-function startChallenge(id){
+function startChallenge(id){ clearDrag();
   if(id==='demolish'){ world.sceneCastle(); world.challenge='demolish'; banner('🏆 DEMOLITION: score 600 destruction — bombs & wrecking ball!'); }
   if(id==='tower'){ world.sceneCastle(); world.challenge='tower'; banner('🏆 SKY TOWER: stack any part above the dashed line!'); }
   if(id==='bridge'){ world.sceneBridge(); banner('🏆 GAP RUNNER: build a bridge / drive the rover to the FLAG!'); }
   if(id==='orbit'){ world.sceneCastle(); world.challenge='orbit'; banner('🏆 ORBIT TRAP: the Rift already spins debris — keep 8 parts orbiting!'); }
 }
 function banner(t){ $('banner').textContent=t; }
-document.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>{ const s=b.dataset.scene;
+document.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>{ clearDrag(); const s=b.dataset.scene;
   if(s==='castle'){ world.sceneCastle(); banner('🏰 CASTLE YARD — drag parts, drop a BOMB, place a RIFT, then ⏪ REWIND!'); }
   if(s==='bridge'){ world.sceneBridge(); banner('🌉 Bridge the Gap — planks are in your toolbar (key 4), Link them (key 7)!'); }
   if(s==='collapse'){ world.sceneCollapse(); banner('💥 MID-COLLAPSE — hit ⏪ REWIND to undo it, then break it better!'); }
@@ -35,7 +37,7 @@ $('bSound').onclick=()=>{ initAudio(); const m=$('bSound').textContent.includes(
 $('bPause').onclick=()=>{ world.paused=!world.paused; $('bPause').textContent=world.paused?'▶ Play':'⏸ Pause'; };
 $('bSlow').onclick=()=>{ world.slowmo=!world.slowmo; $('bSlow').classList.toggle('on',world.slowmo); };
 $('bRewind').onclick=()=>world.rewind();
-$('bReset').onclick=()=>world.sceneCastle();
+$('bReset').onclick=()=>{ clearDrag(); world.sceneCastle(); };
 $('bBoom').onclick=()=>{ const b=world.bodies.find(x=>x.isBomb); if(b){ world.bodies.splice(world.bodies.indexOf(b),1); world.explode(b.x,b.y,190);} else world.explode(400+Math.random()*400,300,170); };
 $('bShake').onclick=()=>{ world.shake=16; for(const b of world.bodies) if(!b.isStatic){ b.vx+=(Math.random()-0.5)*160; b.vy-=Math.random()*140; } };
 $('grav').oninput=e=>{ world.gravity=parseFloat(e.target.value); };

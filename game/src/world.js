@@ -5,10 +5,10 @@ export class World {
   constructor(){
     this.bodies=[]; this.joints=[]; this.rifts=[]; this.particles=[]; this.floaters=[]; this.rings=[]; this.flash=0;
     this.onBoom=null; this.onBreak=null;
-    this.gravity=1; this.wind=0; this.paused=false; this.slowmo=false;
-    this.score=0; this.destruction=0; this.maxHeight=9999; this.time=0; this.shake=0;
+    this.gravity=1; this.paused=false; this.slowmo=false;
+    this.score=0; this.destruction=0; this.time=0; this.shake=0;
     this.challenge=null; this.challengeDone=false; this.orbitTimer=0; this.history=[]; this.histTimer=0;
-    this.stats={ jointsBroken:0, breakBody:(b)=>this.breakBody(b) };
+    this.stats={ breakBody:(b)=>this.breakBody(b) };
     this.groundY=648;
   }
   spawnSparks(x,y,n,color){ for(let i=0;i<n;i++){ const a=Math.random()*6.28, sp=60+Math.random()*260; this.particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-60,life:0.5+Math.random()*0.5,t:0,color,size:2+Math.random()*3}); } }
@@ -20,8 +20,7 @@ export class World {
   ball(x,y,r,key='rubber',o={}){ return this.add(makeBody('circle',x,y,{r,mat:MATERIALS[key],matKey:key,...o})); }
   staticBox(x,y,w,h,o={}){ return this.add(makeBody('box',x,y,{w,h,isStatic:true,color:'#3d4b3a',...o})); }
   link(a,b,breakable=true){ const pa={x:0,y:0}; this.joints.push({a,b,ax:0,ay:0,bx:0,by:0,rest:Math.hypot(b.x-a.x,b.y-a.y),stiff:0.9,breakable,breakDist:30}); }
-  linkAt(a,b,ax,ay,bx,by,breakable=true){ this.joints.push({a,b,ax,ay,bx,by,rest:Math.hypot(0,0)+Math.hypot((b.x+bx)-(a.x+ax),(b.y+by)-(a.y+ay)),stiff:0.9,breakable,breakDist:34}); }
-  clear(){ this.bodies=[]; this.joints=[]; this.rifts=[]; this.particles=[]; this.flags=[]; this.destruction=0; this.score=0; this.maxHeight=9999; this.challengeDone=false; this.orbitTimer=0; this.history=[]; }
+  clear(){ this.bodies=[]; this.joints=[]; this.rifts=[]; this.particles=[]; this.flags=[]; this.destruction=0; this.score=0; this.challengeDone=false; this.orbitTimer=0; this.history=[]; }
   terrain(){
     this.staticBox(W/2,this.groundY+36,W,72,{color:'#43543e'});
     // side walls + ceiling (reverse gravity must not lose parts off the top)
@@ -160,7 +159,6 @@ export class World {
     this.particles=this.particles.filter(p=>p.t<p.life);
     for(const f of this.floaters) f.t+=dt; this.floaters=this.floaters.filter(f=>f.t<f.life);
     this.shake=Math.max(0,this.shake-dt*30);
-    for(const b of this.bodies) if(!b.isStatic) this.maxHeight=Math.min(this.maxHeight,b.y);
     this.checkBombs();
     // challenges
     if(this.challenge==='demolish' && this.destruction>=600) this.winChallenge('DEMOLITION COMPLETE!');
