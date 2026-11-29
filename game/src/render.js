@@ -15,8 +15,16 @@ export function draw(ctx, world, W, H, t){
   ctx.fillStyle='rgba(255,255,255,.85)';
   for(const [cx,cy,s] of [[180,90,1],[480,60,0.7],[760,110,0.9]]){ ctx.beginPath(); ctx.ellipse(cx+Math.sin(t*0.1+cx)*8,cy,52*s,18*s,0,0,6.29); ctx.ellipse(cx+30*s,cy+4,38*s,14*s,0,0,6.29); ctx.fill(); }
   ctx.fillStyle='#2e4460'; hill(ctx,W,H,560,0.6); ctx.fillStyle='#24382e'; hill(ctx,W,H,620,1);
+  // birds on the dusk wind
+  ctx.strokeStyle='rgba(20,26,44,.75)'; ctx.lineWidth=2.4;
+  for(const [bx,by,ph] of [[300,150,0],[380,120,1.4],[880,90,2.6]]){ const f=Math.sin(t*5+ph)*4; ctx.beginPath(); ctx.moveTo(bx-11,by+f); ctx.quadraticCurveTo(bx-4,by-6,bx,by); ctx.quadraticCurveTo(bx+4,by-6,bx+11,by+f); ctx.stroke(); }
+  // pine trees + grass dressing along the yard (deterministic positions)
+  for(const [tx,s] of [[60,1],[180,0.7],[700,0.8],[760,1.1],[1180,0.9],[60,1]]){ const base=world.groundY+2; ctx.fillStyle='#4a3520'; ctx.fillRect(tx-3*s,base-16*s,6*s,16*s); ctx.fillStyle='#1e4630'; for(let k=0;k<3;k++){ const wdt=(30-k*7)*s, y=base-14*s-k*15*s; ctx.beginPath(); ctx.moveTo(tx-wdt/2,y); ctx.lineTo(tx+wdt/2,y); ctx.lineTo(tx,y-20*s); ctx.closePath(); ctx.fill(); } }
+  ctx.strokeStyle='rgba(140,220,120,.55)'; ctx.lineWidth=2;
+  for(let gx2=14;gx2<W;gx2+=37){ const sway=Math.sin(t*1.6+gx2)*2; ctx.beginPath(); ctx.moveTo(gx2,world.groundY+3); ctx.quadraticCurveTo(gx2+sway,world.groundY-6,gx2+sway*1.6,world.groundY-11); ctx.stroke(); }
   // rifts (behind bodies, glowing swirl)
   for(const r of world.rifts){
+    const halo=ctx.createRadialGradient(r.x,r.y,10,r.x,r.y,r.radius); halo.addColorStop(0,'rgba(126,240,255,.34)'); halo.addColorStop(0.55,'rgba(110,120,255,.13)'); halo.addColorStop(1,'rgba(110,120,255,0)'); ctx.fillStyle=halo; ctx.beginPath(); ctx.arc(r.x,r.y,r.radius,0,6.29); ctx.fill();
     for(let ring=3;ring>=1;ring--){ ctx.strokeStyle=`rgba(126,240,255,${0.16*ring})`; ctx.lineWidth=10*ring; ctx.beginPath(); ctx.arc(r.x,r.y,r.radius*0.32+ring*14+Math.sin(t*3+ring)*4,0,6.29); ctx.stroke(); }
     ctx.save(); ctx.translate(r.x,r.y); ctx.rotate(t*1.8);
     ctx.strokeStyle='#7ef0ff'; ctx.lineWidth=5;
@@ -45,8 +53,10 @@ export function draw(ctx, world, W, H, t){
   // joints
   ctx.lineWidth=4;
   for(const j of world.joints){ const pa=local(j.a,j.ax,j.ay), pb=local(j.b,j.bx,j.by); ctx.strokeStyle=j.breakable?'#ffe08a':'#dfe6ee'; ctx.beginPath(); ctx.moveTo(pa.x,pa.y); ctx.lineTo(pb.x,pb.y); ctx.stroke(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(pa.x,pa.y,3.5,0,6.29); ctx.arc(pb.x,pb.y,3.5,0,6.29); ctx.fill(); }
-  // particles + floaters
-  for(const p of world.particles){ ctx.globalAlpha=1-p.t/p.life; ctx.fillStyle=p.color; ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size); } ctx.globalAlpha=1;
+  // flags on poles (decor, wave in the wind)
+  for(const f of (world.flags||[])){ ctx.strokeStyle='#e8ecf2'; ctx.lineWidth=3.4; ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(f.x,f.y-34); ctx.stroke(); ctx.fillStyle=f.color; ctx.beginPath(); ctx.moveTo(f.x,f.y-34); ctx.quadraticCurveTo(f.x+13,f.y-32+Math.sin(t*6+f.x)*3,f.x+26,f.y-28+Math.sin(t*6+f.x+1)*4); ctx.quadraticCurveTo(f.x+13,f.y-22,f.x,f.y-20); ctx.closePath(); ctx.fill(); }
+  // particles + floaters (smoke puffs rise and swell, sparks stay square)
+  for(const p of world.particles){ ctx.globalAlpha=(1-p.t/p.life)*(p.smoke?0.4:1); ctx.fillStyle=p.color; if(p.smoke){ ctx.beginPath(); ctx.arc(p.x,p.y,p.size*(1+p.t*0.9),0,6.29); ctx.fill(); } else ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size); } ctx.globalAlpha=1;
   ctx.textAlign='center';
   for(const f of world.floaters){ ctx.globalAlpha=Math.min(1,(f.life-f.t)); ctx.fillStyle=f.color; ctx.font='bold 26px system-ui'; ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.lineWidth=5; const y=f.y-f.t*26; ctx.strokeText(f.text,f.x,y); ctx.fillText(f.text,f.x,y); } ctx.globalAlpha=1;
   // explosion shockwave rings + flash
@@ -91,9 +101,9 @@ function drawBody(ctx,b,t){
     const r=5; ctx.beginPath(); ctx.roundRect(-b.w/2,-b.h/2,b.w,b.h,r); ctx.fill(); ctx.stroke();
     // material detail
     ctx.save(); ctx.clip();
-    if(b.matKey==='wood'){ ctx.strokeStyle='rgba(120,72,20,.5)'; ctx.lineWidth=2; for(let y=-b.h/2+9;y<b.h/2;y+=11){ ctx.beginPath(); ctx.moveTo(-b.w/2,y); ctx.lineTo(b.w/2,y+3); ctx.stroke(); } }
-    if(b.matKey==='stone'){ ctx.strokeStyle='rgba(60,66,72,.45)'; ctx.beginPath(); ctx.moveTo(-b.w/4,-b.h/2); ctx.lineTo(-b.w/6,b.h/2); ctx.moveTo(b.w/5,-b.h/2); ctx.lineTo(b.w/3,b.h/2); ctx.stroke(); }
-    if(b.matKey==='glass'){ ctx.fillStyle='rgba(255,255,255,.45)'; ctx.beginPath(); ctx.moveTo(-b.w/2+6,b.h/2); ctx.lineTo(-b.w/6,-b.h/2); ctx.lineTo(b.w/6,-b.h/2); ctx.lineTo(-b.w/6,b.h/2); ctx.fill(); }
+    if(b.matKey==='wood'){ ctx.strokeStyle='rgba(120,72,20,.5)'; ctx.lineWidth=2; for(let y=-b.h/2+9;y<b.h/2;y+=11){ ctx.beginPath(); ctx.moveTo(-b.w/2,y); ctx.lineTo(b.w/2,y+3); ctx.stroke(); } ctx.fillStyle='rgba(70,42,10,.6)'; for(const [nx,ny] of [[-b.w/2+7,-b.h/2+7],[b.w/2-7,-b.h/2+7],[-b.w/2+7,b.h/2-7],[b.w/2-7,b.h/2-7]]){ ctx.beginPath(); ctx.arc(nx,ny,2,0,6.29); ctx.fill(); } }
+    if(b.matKey==='stone'){ ctx.strokeStyle='rgba(60,66,72,.5)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-b.w/2,0); ctx.lineTo(b.w/2,0); ctx.moveTo(-b.w/6,-b.h/2); ctx.lineTo(-b.w/6,0); ctx.moveTo(b.w/4,0); ctx.lineTo(b.w/4,b.h/2); ctx.moveTo(b.w/3,-b.h/2); ctx.lineTo(b.w/3,0); ctx.moveTo(-b.w/3,0); ctx.lineTo(-b.w/3,b.h/2); ctx.stroke(); }
+    if(b.matKey==='glass'){ const sw=((t*40+b.id*37)%(b.w+40))-20; ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.moveTo(-b.w/2+sw,b.h/2); ctx.lineTo(-b.w/2+sw+10,-b.h/2); ctx.lineTo(-b.w/2+sw+22,-b.h/2); ctx.lineTo(-b.w/2+sw+12,b.h/2); ctx.fill(); ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1.6; ctx.strokeRect(-b.w/2+5,-b.h/2+5,b.w-10,b.h-10); }
     if(b.matKey==='metal'){ ctx.fillStyle='rgba(0,0,0,.18)'; for(const [cx,cy] of [[-b.w/2+9,-b.h/2+9],[b.w/2-9,-b.h/2+9],[-b.w/2+9,b.h/2-9],[b.w/2-9,b.h/2-9]]){ ctx.beginPath(); ctx.arc(cx,cy,3.4,0,6.29); ctx.fill(); } }
     if(dmg>0.35){ ctx.strokeStyle='rgba(30,20,10,.65)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-b.w/4,-b.h/2); ctx.lineTo(0,0); ctx.lineTo(-b.w/6,b.h/2); ctx.moveTo(0,0); ctx.lineTo(b.w/3,b.h/4); ctx.stroke(); }
     ctx.restore();

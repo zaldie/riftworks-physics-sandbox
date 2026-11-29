@@ -19,7 +19,7 @@ export class World {
   staticBox(x,y,w,h,o={}){ return this.add(makeBody('box',x,y,{w,h,isStatic:true,color:'#3d4b3a',...o})); }
   link(a,b,breakable=true){ const pa={x:0,y:0}; this.joints.push({a,b,ax:0,ay:0,bx:0,by:0,rest:Math.hypot(b.x-a.x,b.y-a.y),stiff:0.9,breakable,breakDist:30}); }
   linkAt(a,b,ax,ay,bx,by,breakable=true){ this.joints.push({a,b,ax,ay,bx,by,rest:Math.hypot(0,0)+Math.hypot((b.x+bx)-(a.x+ax),(b.y+by)-(a.y+ay)),stiff:0.9,breakable,breakDist:34}); }
-  clear(){ this.bodies=[]; this.joints=[]; this.rifts=[]; this.particles=[]; this.destruction=0; this.score=0; this.maxHeight=9999; this.challengeDone=false; this.orbitTimer=0; this.history=[]; }
+  clear(){ this.bodies=[]; this.joints=[]; this.rifts=[]; this.particles=[]; this.flags=[]; this.destruction=0; this.score=0; this.maxHeight=9999; this.challengeDone=false; this.orbitTimer=0; this.history=[]; }
   terrain(){
     this.staticBox(W/2,this.groundY+36,W,72,{color:'#43543e'});
     // side walls invisible-ish bumpers
@@ -28,6 +28,7 @@ export class World {
   // ---- Demo scene: castle + rover + rift, alive from first frame ----
   sceneCastle(){
     this.clear(); this.terrain();
+    this.flags=[{x:264,y:402,color:'#ff4757'},{x:428,y:402,color:'#ffa502'},{x:808,y:489,color:'#2ed573'}];
     const gy=this.groundY;
     // castle: two clean stacked towers + spanning plank + glass turrets (no spawn overlap)
     for(let row=0;row<4;row++){ const y=gy-20-row*40;
@@ -64,7 +65,7 @@ export class World {
     return {body,w1,w2};
   }
   sceneBridge(){
-    this.clear();
+    this.clear(); this.flags=[{x:1160,y:548,color:'#ff4757'}];
     // cliffs with gap + a pit floor far below so the chasm reads clearly
     this.staticBox(240,this.groundY+36,480,72,{color:'#5d7050'});
     this.staticBox(1040,this.groundY+36,480,72,{color:'#5d7050'});
@@ -89,6 +90,7 @@ export class World {
     this.flash=0.55; this.rings.push({x,y,r:10,t:0,life:0.45});
     this.shake=Math.min(18,power/10);
     this.spawnSparks(x,y,42,'#ffb347'); this.spawnSparks(x,y,24,'#ff5d5d');
+    for(let i=0;i<10;i++) this.particles.push({x:x+(Math.random()-0.5)*70,y:y+(Math.random()-0.5)*40,vx:(Math.random()-0.5)*40,vy:-40-Math.random()*60,life:1.1+Math.random()*0.7,t:0,color:'#8d99ae',size:10+Math.random()*14,smoke:true});
     this.floaters.push({x,y:y-40,text:'BOOM!',t:0,life:1.1,color:'#ffd166'});
     for(const b of [...this.bodies]){
       if(b.inv===0) continue; b.sleeping=false; b.sleepT=0; const dx=b.x-x, dy=b.y-y, d=Math.hypot(dx,dy)||1;
