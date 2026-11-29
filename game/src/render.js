@@ -23,6 +23,14 @@ export function draw(ctx, world, W, H, t){
     ctx.strokeStyle='rgba(126,240,255,.35)'; ctx.setLineDash([4,8]); ctx.beginPath(); ctx.arc(r.x,r.y,r.radius,0,6.29); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle='#bffbff'; ctx.font='bold 13px system-ui'; ctx.textAlign='center'; ctx.fillText('GRAVITY RIFT',r.x,r.y-r.radius*0.32-58);
   }
+  // pseudo-3D ground plane: perspective grid over the yard
+  ctx.save(); ctx.beginPath(); ctx.rect(0,world.groundY,W,H-world.groundY); ctx.clip();
+  ctx.fillStyle='#31402c'; ctx.fillRect(0,world.groundY,W,H-world.groundY);
+  ctx.strokeStyle='rgba(160,220,140,.20)'; ctx.lineWidth=2;
+  for(let gx=-6;gx<22;gx++){ ctx.beginPath(); ctx.moveTo(gx*90+((gx*90-W/2)*0.12),world.groundY); ctx.lineTo(W/2+(gx*90-W/2)*1.7,H); ctx.stroke(); }
+  for(let gy2=0;gy2<4;gy2++){ const y=world.groundY+10+gy2*gy2*7+gy2*8; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.fillStyle='rgba(255,235,180,.20)'; ctx.fillRect(0,world.groundY,W,4);
+  ctx.restore();
   // tower height line for challenge
   ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.setLineDash([10,8]); ctx.beginPath(); ctx.moveTo(0,240); ctx.lineTo(W,240); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle='rgba(255,255,255,.75)'; ctx.font='bold 12px system-ui'; ctx.textAlign='left'; ctx.fillText('— SKY TOWER LINE —',12,232);
@@ -39,21 +47,37 @@ export function draw(ctx, world, W, H, t){
   ctx.restore();
 }
 function hill(ctx,W,H,base,seed){ ctx.beginPath(); ctx.moveTo(0,base); for(let x=0;x<=W;x+=80) ctx.lineTo(x,base-40*Math.abs(Math.sin(x*0.004+seed*4))-18*Math.sin(x*0.011+seed)); ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath(); ctx.fill(); }
+const DEPTH={x:13,y:-11}; // pseudo-3D extrusion offset: every part is a chunky 3D block now
+function shade(hex,amt){ const n=parseInt(hex.slice(1),16); let r=(n>>16)+amt,g=((n>>8)&255)+amt,bl=(n&255)+amt; r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); bl=Math.max(0,Math.min(255,bl)); return `rgb(${r},${g},${bl})`; }
 function drawBody(ctx,b,t){
   ctx.save(); ctx.translate(b.x,b.y); ctx.rotate(b.angle);
   const dmg=b.maxHp?1-b.hp/b.maxHp:0;
-  if(b.isStatic){ ctx.fillStyle=b.color||'#43543e'; ctx.fillRect(-b.w/2,-b.h/2,b.w,b.h); ctx.fillStyle='rgba(255,255,255,.08)'; ctx.fillRect(-b.w/2,-b.h/2,b.w,10); ctx.restore(); return; }
-  if(b.isBomb){ ctx.fillStyle='#23232b'; ctx.beginPath(); ctx.arc(0,0,b.r,0,6.29); ctx.fill(); ctx.fillStyle='#ff5d5d'; ctx.font='bold 20px system-ui'; ctx.textAlign='center'; ctx.fillText('✹',0,7); ctx.strokeStyle='#ffd166'; ctx.beginPath(); ctx.moveTo(6,-b.r+2); ctx.quadraticCurveTo(14,-b.r-10,20,-b.r-6); ctx.stroke(); ctx.restore(); return; }
+  if(b.isStatic){ // ground/cliffs as 3D slabs: bright top face, darker front
+    ctx.fillStyle=b.color||'#43543e'; ctx.fillRect(-b.w/2,-b.h/2,b.w,b.h);
+    ctx.fillStyle='rgba(255,240,190,.35)'; ctx.fillRect(-b.w/2,-b.h/2,b.w,7);
+    ctx.fillStyle='rgba(0,0,0,.18)'; for(let x=-b.w/2+30;x<b.w/2;x+=64) ctx.fillRect(x,-b.h/2+12,3,b.h-16);
+    ctx.restore(); return; }
+  if(b.isBomb){ const gr=ctx.createRadialGradient(-8,-8,4,0,0,b.r+2); gr.addColorStop(0,'#5a5a68'); gr.addColorStop(0.6,'#23232b'); gr.addColorStop(1,'#0c0c12'); ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(0,0,b.r,0,6.29); ctx.fill(); ctx.fillStyle='#ff5d5d'; ctx.font='bold 20px system-ui'; ctx.textAlign='center'; ctx.fillText('✹',0,7); ctx.strokeStyle='#ffd166'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(6,-b.r+2); ctx.quadraticCurveTo(14,-b.r-10,20,-b.r-6); ctx.stroke(); ctx.restore(); return; }
   const m=b.mat||{fill:b.color||'#ccc',edge:'#666',dark:'#999'};
   const fill=b.color||m.fill;
+  const isHex=/^#[0-9a-f]{6}$/i.test(fill);
+  const topFill=isHex?shade(fill,42):fill, sideFill=isHex?shade(fill,-52):m.dark;
   ctx.fillStyle=fill; ctx.strokeStyle=m.edge; ctx.lineWidth=3;
   if(b.shape==='circle'||b.shape==='wheel'){
-    ctx.beginPath(); ctx.arc(0,0,b.r,0,6.29); ctx.fill(); ctx.stroke();
-    if(b.shape==='wheel'){ ctx.fillStyle=m.dark; for(let i=0;i<4;i++){ ctx.save(); ctx.rotate(i*Math.PI/2); ctx.fillRect(-3,-b.r+4,6,b.r-6); ctx.restore(); } ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(0,0,6,0,6.29); ctx.fill(); }
-    else { ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(-b.r*0.35,-b.r*0.35,b.r*0.22,0,6.29); ctx.fill(); }
+    // sphere shading: radial light from upper-left + rim
+    const gr=ctx.createRadialGradient(-b.r*0.38,-b.r*0.42,b.r*0.15,0,0,b.r*1.05); gr.addColorStop(0,topFill); gr.addColorStop(0.55,fill); gr.addColorStop(1,sideFill);
+    ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(0,0,b.r,0,6.29); ctx.fill(); ctx.stroke();
+    if(b.shape==='wheel'){ ctx.fillStyle='rgba(0,0,0,.35)'; for(let i=0;i<4;i++){ ctx.save(); ctx.rotate(i*Math.PI/2); ctx.fillRect(-3,-b.r+4,6,b.r-6); ctx.restore(); } const hg=ctx.createRadialGradient(-2,-2,1,0,0,7); hg.addColorStop(0,'#fff'); hg.addColorStop(1,'#9aa3ad'); ctx.fillStyle=hg; ctx.beginPath(); ctx.arc(0,0,6,0,6.29); ctx.fill(); }
+    else { ctx.fillStyle='rgba(255,255,255,.65)'; ctx.beginPath(); ctx.arc(-b.r*0.36,-b.r*0.4,b.r*0.2,0,6.29); ctx.fill(); }
   } else if(b.shape==='tri'){
-    ctx.beginPath(); ctx.moveTo(-b.w/2,b.h/2); ctx.lineTo(b.w/2,b.h/2); ctx.lineTo(b.w/2,-b.h/2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // extruded wedge: side face then front face then lit top edge
+    ctx.fillStyle=sideFill; ctx.beginPath(); ctx.moveTo(-b.w/2+DEPTH.x,b.h/2+DEPTH.y); ctx.lineTo(b.w/2+DEPTH.x,b.h/2+DEPTH.y); ctx.lineTo(b.w/2+DEPTH.x,-b.h/2+DEPTH.y); ctx.lineTo(b.w/2,-b.h/2); ctx.lineTo(b.w/2,b.h/2); ctx.lineTo(-b.w/2,b.h/2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=fill; ctx.beginPath(); ctx.moveTo(-b.w/2,b.h/2); ctx.lineTo(b.w/2,b.h/2); ctx.lineTo(b.w/2,-b.h/2); ctx.closePath(); ctx.fill(); ctx.stroke();
   } else {
+    // 3D block: right side face (dark), top face (light parallelogram), then front face
+    ctx.fillStyle=sideFill; ctx.beginPath(); ctx.moveTo(b.w/2,-b.h/2); ctx.lineTo(b.w/2+DEPTH.x,-b.h/2+DEPTH.y); ctx.lineTo(b.w/2+DEPTH.x,b.h/2+DEPTH.y); ctx.lineTo(b.w/2,b.h/2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=topFill; ctx.beginPath(); ctx.moveTo(-b.w/2,-b.h/2); ctx.lineTo(-b.w/2+DEPTH.x,-b.h/2+DEPTH.y); ctx.lineTo(b.w/2+DEPTH.x,-b.h/2+DEPTH.y); ctx.lineTo(b.w/2,-b.h/2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=fill;
     const r=5; ctx.beginPath(); ctx.roundRect(-b.w/2,-b.h/2,b.w,b.h,r); ctx.fill(); ctx.stroke();
     // material detail
     ctx.save(); ctx.clip();
