@@ -1,5 +1,7 @@
 # RIFTWORKS — Physics Sandbox
 
+[![make.fun bounty](https://img.shields.io/badge/make.fun-bounty%20entry-blueviolet)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
+
 Build it. Break it. **Rewind it.**
 
 An original 2D physics sandbox game for the make.fun bounty
