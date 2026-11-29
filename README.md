@@ -43,7 +43,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 copies `game/` + `screenshots/` to `out/` and writes `out/dossier.json`
 via the vendored `vendor/makefun-game.ts` (copied unchanged from the kit).
 
-Screenshots are real renders of this code, staged deterministically by
+Screenshots are real renders of this code, staged by script via
 `game/src/shots.js` (`?shot=cover|collapse|flight|win`).
 
 License: MIT (see `LICENSE`).

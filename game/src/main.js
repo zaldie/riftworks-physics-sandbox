@@ -45,10 +45,10 @@ document.addEventListener('pointerdown',()=>initAudio());
 cv.addEventListener('pointerdown',e=>{ initAudio(); const p=pos(e); mouse=p;
   if(tool==='drag'){ const b=bodyAt(p); if(b&&!b.pinned){ drag=b; b.sleeping=false; b.sleepT=0; dragOff={x:b.x-p.x,y:b.y-p.y}; b.vx=b.vy=b.av=0; } return; }
   if(tool==='erase'){ const b=bodyAt(p); if(b){ world.spawnSparks(b.x,b.y,8,'#fff'); world.bodies.splice(world.bodies.indexOf(b),1);} world.rifts=world.rifts.filter(r=>Math.hypot(r.x-p.x,r.y-p.y)>40); return; }
-  if(tool==='link'){ const b=bodyAt(p); if(b){ if(!linkFirst){ linkFirst=b; world.spawnSparks(b.x,b.y,5,'#ffe08a'); } else if(linkFirst!==b){ world.link(linkFirst,b,true); linkFirst=null; } } return; }
+  if(tool==='link'){ const b=bodyAt(p); if(b){ if(!linkFirst){ linkFirst=b; world.spawnSparks(b.x,b.y,5,'#ffe08a'); banner('🔗 LINK: now click the second part'); } else if(linkFirst!==b){ world.link(linkFirst,b,true); linkFirst=null; } else { linkFirst=null; banner('🔗 LINK cancelled'); } } else if(linkFirst){ linkFirst=null; banner('🔗 LINK cancelled'); } return; }
   if(tool==='pin'){ const b=bodyAt(p); if(b){ b.inv=0; b.invI=0; b.isStatic=true; b.pinned=true; b.sleeping=false; b.vx=b.vy=b.av=0; world.spawnSparks(b.x,b.y,6,'#7ef0ff'); } return; }
   if(tool==='rift'){ world.rifts.push({x:p.x,y:p.y,radius:190,strength:1}); world.spawnSparks(p.x,p.y,20,'#7ef0ff'); banner('◌ RIFT PLACED — watch debris orbit it!'); return; }
-  if(tool==='rain'){ for(let i=0;i<8;i++) world.ball(p.x+(Math.random()-0.5)*90,p.y-40-Math.random()*60,12+Math.random()*12,['rubber','glass','wood'][i%3]); return; }
+  if(tool==='rain'){ for(let i=0;i<8;i++) world.ball(p.x+(Math.random()-0.5)*90,Math.max(30,p.y-40-Math.random()*60),12+Math.random()*12,['rubber','glass','wood'][i%3]); return; }
   if(tool==='bomb'){ world.add(makeBody('circle',p.x,p.y,{r:24,mat:MATERIALS.metal,matKey:'metal',bomb:true,hp:40})); return; }
   if(tool==='box') world.box(p.x,p.y,46,46,matKey);
   if(tool==='ball') world.ball(p.x,p.y,23,matKey);
@@ -57,8 +57,10 @@ cv.addEventListener('pointerdown',e=>{ initAudio(); const p=pos(e); mouse=p;
   if(tool==='wheel') world.add(makeBody('wheel',p.x,p.y,{r:24,mat:MATERIALS[matKey],matKey}));
   if(['box','ball','plank','tri','wheel','bomb','rain'].includes(tool)) sfxPop();
 });
-cv.addEventListener('pointermove',e=>{ mouse=pos(e); if(drag){ drag.x=mouse.x+dragOff.x; drag.y=mouse.y+dragOff.y; drag.vx=0; drag.vy=0; } });
-addEventListener('pointerup',()=>{ if(drag){ drag.vx=(Math.random()-0.5)*40; } drag=null; });
+let dragVel={x:0,y:0}, dragPrev=null;
+cv.addEventListener('pointermove',e=>{ mouse=pos(e); if(drag){ const nx=mouse.x+dragOff.x, ny=mouse.y+dragOff.y; if(dragPrev) { dragVel={x:(nx-dragPrev.x)*22, y:(ny-dragPrev.y)*22}; } dragPrev={x:nx,y:ny}; drag.x=nx; drag.y=ny; drag.vx=0; drag.vy=0; } });
+addEventListener('pointerup',()=>{ if(drag){ // release with the velocity of your hand: parts can finally be THROWN
+  drag.vx=Math.max(-1100,Math.min(1100,dragVel.x)); drag.vy=Math.max(-1100,Math.min(1100,dragVel.y)); } drag=null; dragPrev=null; dragVel={x:0,y:0}; });
 addEventListener('keydown',e=>{
   const t=TOOLS.find(x=>x.key.toLowerCase()===e.key.toLowerCase()); if(t) setTool(t.id);
   if(e.code==='Space'){ e.preventDefault(); $('bPause').click(); }
