@@ -3,7 +3,8 @@ import { makeBody, local } from './engine.js';
 import { MATERIALS, W, H } from './config.js';
 export class World {
   constructor(){
-    this.bodies=[]; this.joints=[]; this.rifts=[]; this.particles=[]; this.floaters=[];
+    this.bodies=[]; this.joints=[]; this.rifts=[]; this.particles=[]; this.floaters=[]; this.rings=[]; this.flash=0;
+    this.onBoom=null; this.onBreak=null;
     this.gravity=1; this.wind=0; this.paused=false; this.slowmo=false;
     this.score=0; this.destruction=0; this.maxHeight=9999; this.time=0; this.shake=0;
     this.challenge=null; this.challengeDone=false; this.orbitTimer=0; this.history=[]; this.histTimer=0;
@@ -84,6 +85,8 @@ export class World {
     const b=this.ball(700,120,34,'metal'); b.vx=-120; b.vy=60;
   }
   explode(x,y,power=170){
+    if(this.onBoom) this.onBoom();
+    this.flash=0.55; this.rings.push({x,y,r:10,t:0,life:0.45});
     this.shake=Math.min(18,power/10);
     this.spawnSparks(x,y,42,'#ffb347'); this.spawnSparks(x,y,24,'#ff5d5d');
     this.floaters.push({x,y:y-40,text:'BOOM!',t:0,life:1.1,color:'#ffd166'});
@@ -99,6 +102,7 @@ export class World {
   damageExplosion(b,amt){ if(b.isStatic) return; b.hp-=amt*0.55; if(b.hp<=0) this.breakBody(b); }
   breakBody(b){
     const i=this.bodies.indexOf(b); if(i<0) return; this.bodies.splice(i,1);
+    if(this.onBreak) this.onBreak(b.matKey);
     this.joints=this.joints.filter(j=>j.a!==b&&j.b!==b);
     const pts=b.matKey==='glass'?90:b.matKey==='wood'?50:30; this.destruction+=pts; this.score+=pts;
     this.spawnSparks(b.x,b.y,b.matKey==='glass'?18:10,b.mat?b.mat.fill:'#fff');
@@ -127,6 +131,16 @@ export class World {
   rewind(){ if(this.history.length>3){ const s=this.history[Math.max(0,this.history.length-60)]; this.history=[]; this.restore(s); } }
   update(dt){
     this.time+=dt;
+    this.flash=Math.max(0,this.flash-dt*1.6);
+    for(const r of this.rings){ r.t+=dt; r.r+=620*dt; } this.rings=this.rings.filter(r=>r.t<r.life);
+    // motion trails for anything moving fast
+    for(const b of this.bodies){
+      const sp=Math.abs(b.vx)+Math.abs(b.vy);
+      if(sp>340){ (b.trail??=[]).push({x:b.x,y:b.y}); if(b.trail.length>9) b.trail.shift(); }
+      else if(b.trail && b.trail.length) b.trail.shift();
+    }
+    // rift sparkle stream
+    if(this.rifts.length && Math.random()<0.5){ const r=this.rifts[Math.floor(Math.random()*this.rifts.length)]; const a=Math.random()*6.28; this.particles.push({x:r.x+Math.cos(a)*r.radius*0.8,y:r.y+Math.sin(a)*r.radius*0.8,vx:-Math.sin(a)*70,vy:Math.cos(a)*70,life:0.7,t:0,color:'#7ef0ff',size:2.4}); }
     for(const p of this.particles){ p.t+=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=500*dt; }
     this.particles=this.particles.filter(p=>p.t<p.life);
     for(const f of this.floaters) f.t+=dt; this.floaters=this.floaters.filter(f=>f.t<f.life);

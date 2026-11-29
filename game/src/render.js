@@ -6,6 +6,9 @@ export function draw(ctx, world, W, H, t){
   // sky
   const sky=ctx.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#1b2a52'); sky.addColorStop(0.55,'#3a5a8c'); sky.addColorStop(0.78,'#e8906a'); sky.addColorStop(1,'#f7b267');
   ctx.fillStyle=sky; ctx.fillRect(-20,-20,W+40,H+40);
+  // stars fading in near the top of the dusk sky (fixed seed positions)
+  ctx.fillStyle='rgba(255,255,255,.8)';
+  for(let i=0;i<46;i++){ const sx=(i*167)%W, sy=(i*89)%210, tw=0.4+0.6*Math.abs(Math.sin(t*1.3+i)); ctx.globalAlpha=tw*(1-sy/240); ctx.fillRect(sx,sy,2.2,2.2); } ctx.globalAlpha=1;
   // sun + clouds + hills
   ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(1120,120,44,0,6.29); ctx.fill();
   ctx.fillStyle='rgba(255,209,102,.25)'; ctx.beginPath(); ctx.arc(1120,120,70,0,6.29); ctx.fill();
@@ -34,8 +37,10 @@ export function draw(ctx, world, W, H, t){
   // tower height line for challenge
   ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.setLineDash([10,8]); ctx.beginPath(); ctx.moveTo(0,240); ctx.lineTo(W,240); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle='rgba(255,255,255,.75)'; ctx.font='bold 12px system-ui'; ctx.textAlign='left'; ctx.fillText('— SKY TOWER LINE —',12,232);
-  // bodies shadows then bodies
-  for(const b of world.bodies){ ctx.fillStyle='rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(b.x,world.groundY+8,Math.max(b.w,b.r*2)*0.55,7,0,0,6.29); ctx.fill(); }
+  // motion trails (fast bodies streak)
+  for(const b of world.bodies){ if(!b.trail) continue; b.trail.forEach((p,i)=>{ ctx.globalAlpha=i/b.trail.length*0.30; ctx.fillStyle=b.mat?b.mat.fill:'#fff'; ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(3,(b.r||16)*i/b.trail.length),0,6.29); ctx.fill(); }); } ctx.globalAlpha=1;
+  // soft shadows: tighter + darker when the part is near the ground, wide + faint when it flies
+  for(const b of world.bodies){ if(b.isStatic) continue; const hgt=Math.max(0,world.groundY-b.y); const k=Math.max(0.25,1-hgt/560); ctx.fillStyle=`rgba(0,0,0,${0.30*k})`; ctx.beginPath(); ctx.ellipse(b.x+10,world.groundY+8,Math.max(b.w,b.r*2)*0.55*(1.6-k*0.6),6,0,0,6.29); ctx.fill(); }
   for(const b of world.bodies) drawBody(ctx,b,t);
   // joints
   ctx.lineWidth=4;
@@ -44,6 +49,11 @@ export function draw(ctx, world, W, H, t){
   for(const p of world.particles){ ctx.globalAlpha=1-p.t/p.life; ctx.fillStyle=p.color; ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size); } ctx.globalAlpha=1;
   ctx.textAlign='center';
   for(const f of world.floaters){ ctx.globalAlpha=Math.min(1,(f.life-f.t)); ctx.fillStyle=f.color; ctx.font='bold 26px system-ui'; ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.lineWidth=5; const y=f.y-f.t*26; ctx.strokeText(f.text,f.x,y); ctx.fillText(f.text,f.x,y); } ctx.globalAlpha=1;
+  // explosion shockwave rings + flash
+  for(const r of world.rings){ ctx.globalAlpha=1-r.t/r.life; ctx.strokeStyle='#ffd166'; ctx.lineWidth=6*(1-r.t/r.life)+1; ctx.beginPath(); ctx.arc(r.x,r.y,r.r,0,6.29); ctx.stroke(); } ctx.globalAlpha=1;
+  if(world.flash>0){ ctx.fillStyle=`rgba(255,220,150,${world.flash*0.5})`; ctx.fillRect(-20,-20,W+40,H+40); }
+  // gentle vignette for depth
+  const vg=ctx.createRadialGradient(W/2,H/2,H*0.42,W/2,H/2,H*0.95); vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(5,8,20,.38)'); ctx.fillStyle=vg; ctx.fillRect(-20,-20,W+40,H+40);
   ctx.restore();
 }
 function hill(ctx,W,H,base,seed){ ctx.beginPath(); ctx.moveTo(0,base); for(let x=0;x<=W;x+=80) ctx.lineTo(x,base-40*Math.abs(Math.sin(x*0.004+seed*4))-18*Math.sin(x*0.011+seed)); ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath(); ctx.fill(); }

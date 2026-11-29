@@ -5,16 +5,19 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#10182e;font-family:system-ui,Segoe UI,Arial,sans-serif;color:#fff}
 #wrap{position:fixed;inset:0;display:flex;flex-direction:column}
-#top{display:flex;align-items:center;gap:10px;padding:7px 12px;background:linear-gradient(90deg,#141f3d,#24365f);border-bottom:3px solid #7ef0ff;z-index:5;flex-wrap:wrap}
-#top h1{font-size:22px;margin:0;letter-spacing:1px} #top h1 span{color:#7ef0ff}
-.pill{background:#0d1526;border:2px solid #3a5178;border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
+#top{display:flex;align-items:center;gap:7px;padding:6px 10px;background:linear-gradient(90deg,#141f3d,#24365f);border-bottom:3px solid #7ef0ff;z-index:5;flex-wrap:wrap}
+#top h1{font-size:20px;margin:0;letter-spacing:1px} #top h1 span{color:#7ef0ff}
+.pill{background:#0d1526;border:2px solid #3a5178;border-radius:999px;padding:3px 9px;font-weight:700;font-size:13px;white-space:nowrap}
 .pill b{color:#ffd166}
-button{background:#2a4470;color:#fff;border:2px solid #4a6ea6;border-radius:9px;padding:6px 11px;font-weight:700;cursor:pointer;font-size:13px}
+button{background:#2a4470;color:#fff;border:2px solid #4a6ea6;border-radius:9px;padding:5px 8px;font-weight:700;cursor:pointer;font-size:12px;white-space:nowrap}
 button:hover{background:#37598e} button.on{background:#0e7c86;border-color:#7ef0ff}
 button.warn{background:#8e2f3c;border-color:#ff7a7a}
 #main{flex:1;display:flex;min-height:0}
 #tools{width:104px;background:#16223f;border-right:3px solid #31497a;padding:8px 6px;display:flex;flex-direction:column;gap:5px;overflow-y:auto;z-index:4}
-.tool{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border-radius:9px;border:2px solid transparent;cursor:pointer;font-size:11px;font-weight:700}
+.tool{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border-radius:9px;border:2px solid transparent;cursor:pointer;font-size:11px;font-weight:700;transition:transform .08s,background .12s}
+.tool:hover{transform:translateY(-1px);background:#22355c}
+button{transition:transform .08s,background .12s} button:hover{transform:translateY(-1px)} button:active{transform:scale(.96)}
+#banner{transition:opacity .3s}
 .tool .ic{font-size:21px}.tool.on{background:#0e7c86;border-color:#7ef0ff}
 #side{width:196px;background:#16223f;border-left:3px solid #31497a;padding:10px;z-index:4;overflow-y:auto}
 #side h3{margin:6px 0 6px;font-size:13px;color:#7ef0ff;letter-spacing:1px}
@@ -30,7 +33,7 @@ select{background:#0d1526;color:#fff;border:2px solid #3a5178;border-radius:8px;
 <body><div id="wrap">
 <div id="top"><h1>RIFT<span>WORKS</span></h1>
 <span class="pill">SCORE <b id="score">0</b></span><span class="pill">💥 DESTRUCTION <b id="destr">0</b></span><span class="pill">PARTS <b id="parts">0</b></span>
-<button id="bPause">⏸ Pause</button><button id="bSlow">🐌 Slow-Mo</button><button id="bRewind" title="Rewind the last 10 seconds">⏪ REWIND 10s</button><button id="bBoom" class="warn">✹ DETONATE</button><button id="bShake">🌋 QUAKE</button><button id="bReset" class="warn">↺ Reset</button>
+<button id="bSound">🔊 Sound</button><button id="bPause">⏸ Pause</button><button id="bSlow">🐌 Slow-Mo</button><button id="bRewind" title="Rewind the last 10 seconds">⏪ REWIND 10s</button><button id="bBoom" class="warn">✹ DETONATE</button><button id="bShake">🌋 QUAKE</button><button id="bReset" class="warn">↺ Reset</button>
 <label style="font-size:12px;font-weight:700">GRAVITY <input id="grav" type="range" min="-1" max="2" step="0.1" value="1" style="vertical-align:middle;width:90px"></label>
 </div>
 <div id="main"><div id="tools"></div>

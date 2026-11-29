@@ -4,9 +4,13 @@ import { stepWorld, makeBody } from './engine.js';
 import { draw } from './render.js';
 import { TOOLS, MATERIALS, CHALLENGES, W, H } from './config.js';
 import { stageShot } from './shots.js';
+import { initAudio, setMuted, sfxBoom, sfxBreak, sfxPop, sfxWin } from './audio.js';
 const cv=document.getElementById('game'), ctx=cv.getContext('2d');
 cv.width=W; cv.height=H;
 const world=new World();
+world.onBoom=()=>sfxBoom();
+world.onBreak=(kind)=>sfxBreak(kind);
+const _win=world.winChallenge.bind(world); world.winChallenge=(t)=>{ const was=world.challengeDone; _win(t); if(!was&&world.challengeDone) sfxWin(); };
 let tool='box', matKey='wood', linkFirst=null, drag=null, dragOff={x:0,y:0}, mouse={x:0,y:0};
 const $=id=>document.getElementById(id);
 // toolbar
@@ -27,6 +31,7 @@ document.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>{ const s=b.d
   if(s==='collapse'){ world.sceneCollapse(); banner('💥 MID-COLLAPSE — hit ⏪ REWIND to undo it, then break it better!'); }
   if(s==='rain'){ world.sceneCastle(); for(let i=0;i<26;i++) world.ball(80+Math.random()*1100,40+Math.random()*160,13+Math.random()*14,['rubber','glass','wood'][i%3]); banner('☂ BALL RAIN — pure sandbox chaos!'); }
 });
+$('bSound').onclick=()=>{ initAudio(); const m=$('bSound').textContent.includes('🔊'); setMuted(m); $('bSound').textContent=m?'🔇 Muted':'🔊 Sound'; };
 $('bPause').onclick=()=>{ world.paused=!world.paused; $('bPause').textContent=world.paused?'▶ Play':'⏸ Pause'; };
 $('bSlow').onclick=()=>{ world.slowmo=!world.slowmo; $('bSlow').classList.toggle('on',world.slowmo); };
 $('bRewind').onclick=()=>world.rewind();
@@ -36,7 +41,7 @@ $('bShake').onclick=()=>{ world.shake=16; for(const b of world.bodies) if(!b.isS
 $('grav').oninput=e=>{ world.gravity=parseFloat(e.target.value); };
 function pos(e){ const r=cv.getBoundingClientRect(); return { x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height }; }
 function bodyAt(p){ for(let i=world.bodies.length-1;i>=0;i--){ const b=world.bodies[i]; if(b.isStatic) continue; const dx=p.x-b.x, dy=p.y-b.y; if(Math.abs(dx)<Math.max(b.w/2,b.r)+6&&Math.abs(dy)<Math.max(b.h/2,b.r)+6) return b; } return null; }
-cv.addEventListener('pointerdown',e=>{ const p=pos(e); mouse=p;
+cv.addEventListener('pointerdown',e=>{ initAudio(); const p=pos(e); mouse=p;
   if(tool==='drag'){ const b=bodyAt(p); if(b){ drag=b; b.sleeping=false; b.sleepT=0; dragOff={x:b.x-p.x,y:b.y-p.y}; b.vx=b.vy=b.av=0; } return; }
   if(tool==='erase'){ const b=bodyAt(p); if(b){ world.spawnSparks(b.x,b.y,8,'#fff'); world.bodies.splice(world.bodies.indexOf(b),1);} world.rifts=world.rifts.filter(r=>Math.hypot(r.x-p.x,r.y-p.y)>40); return; }
   if(tool==='link'){ const b=bodyAt(p); if(b){ if(!linkFirst){ linkFirst=b; world.spawnSparks(b.x,b.y,5,'#ffe08a'); } else if(linkFirst!==b){ world.link(linkFirst,b,true); linkFirst=null; } } return; }
@@ -49,6 +54,7 @@ cv.addEventListener('pointerdown',e=>{ const p=pos(e); mouse=p;
   if(tool==='plank') world.box(p.x,p.y,120,20,matKey);
   if(tool==='tri') world.add(makeBody('tri',p.x,p.y,{w:56,h:56,mat:MATERIALS[matKey],matKey}));
   if(tool==='wheel') world.add(makeBody('wheel',p.x,p.y,{r:24,mat:MATERIALS[matKey],matKey}));
+  if(['box','ball','plank','tri','wheel','bomb','rain'].includes(tool)) sfxPop();
 });
 cv.addEventListener('pointermove',e=>{ mouse=pos(e); if(drag){ drag.x=mouse.x+dragOff.x; drag.y=mouse.y+dragOff.y; drag.vx=0; drag.vy=0; } });
 addEventListener('pointerup',()=>{ if(drag){ drag.vx=(Math.random()-0.5)*40; } drag=null; });
