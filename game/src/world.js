@@ -100,8 +100,8 @@ export class World {
     for(let i=0;i<10;i++) this.particles.push({x:x+(Math.random()-0.5)*70,y:y+(Math.random()-0.5)*40,vx:(Math.random()-0.5)*40,vy:-40-Math.random()*60,life:1.1+Math.random()*0.7,t:0,color:'#8d99ae',size:10+Math.random()*14,smoke:true});
     this.floaters.push({x,y:y-40,text:'BOOM!',t:0,life:1.1,color:'#ffd166'});
     for(const b of [...this.bodies]){
-      if(b.inv===0) continue; b.sleeping=false; b.sleepT=0; const dx=b.x-x, dy=b.y-y, d=Math.hypot(dx,dy)||1;
-      if(d<power*2.2){ const f=(1-d/(power*2.2))*power*7; b.vx+=dx/d*f; b.vy+=dy/d*f-120; b.av+=(Math.random()-0.5)*8;
+      if(b.inv===0) continue; const dx=b.x-x, dy=b.y-y, d=Math.hypot(dx,dy)||1;
+      if(d<power*2.2){ b.sleeping=false; b.sleepT=0; const f=(1-d/(power*2.2))*power*7; b.vx+=dx/d*f; b.vy+=dy/d*f-120; b.av+=(Math.random()-0.5)*8;
         if(b.isBomb && b.x!==x) setTimeout(()=>{},0);
         this.damageExplosion(b,(1-d/(power*2.2))*160);
       }
@@ -125,7 +125,7 @@ export class World {
   snapshot(){
     // joints are stored by body ID so links to STATIC anchors (wrecking ball) survive a rewind too
     const dyn=this.bodies.filter(b=>!b.isStatic||b.pinned);
-    return JSON.stringify({b:dyn.map(b=>[b.shape,b.x,b.y,b.angle,b.vx,b.vy,b.av,b.w,b.h,b.r,b.matKey,b.hp,b.isBomb?1:0,b.isBalloon?1:0,b.id,b.label||'',b.pinned?1:0,b.sleeping?1:0]), j:this.joints.map(j=>[j.a.id,j.b.id,j.ax,j.ay,j.bx,j.by,j.rest,j.breakable?1:0]), r:this.rifts, s:this.score, d:this.destruction});
+    return JSON.stringify({b:dyn.map(b=>[b.shape,b.x,b.y,b.angle,b.vx,b.vy,b.av,b.w,b.h,b.r,b.matKey,b.hp,b.isBomb?1:0,b.isBalloon?1:0,b.id,b.label||'',b.pinned?1:0,b.sleeping?1:0]), j:this.joints.map(j=>[j.a.id,j.b.id,j.ax,j.ay,j.bx,j.by,j.rest,j.breakable?1:0]), r:this.rifts, s:this.score, d:this.destruction, f:(this.flags||[]).filter(f=>f.body).map(f=>[f.body.id,f.dx,f.dy,f.color])});
   }
   restore(snap){
     const d=JSON.parse(snap); const statics=this.bodies.filter(b=>b.isStatic&&!b.pinned);
@@ -135,6 +135,7 @@ export class World {
     this.bodies.push(...dyn);
     this.joints=d.j.map(j=>({a:byId.get(j[0]),b:byId.get(j[1]),ax:j[2],ay:j[3],bx:j[4],by:j[5],rest:j[6],stiff:0.9,breakable:!!j[7],breakDist:34})).filter(j=>j.a&&j.b);
     this.rifts=d.r; this.score=d.s; this.destruction=d.d;
+    this.flags=(d.f||[]).map(f=>({body:byId.get(f[0]),dx:f[1],dy:f[2],color:f[3]})).filter(f=>f.body);
     this.floaters.push({x:640,y:120,text:'⏪ REWOUND!',t:0,life:1.4,color:'#7ef0ff'});
   }
   recordHistory(dt){
