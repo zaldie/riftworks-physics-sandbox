@@ -146,7 +146,12 @@ function solvePoint(a, b, hit, cp, stats) {
   }
 }
 function damage(b, amt, stats){
-  if(b.isStatic||b.isBomb) return; b.hp-=amt*0.12;
+  if(b.isStatic) return;
+  if(b.isBomb){ // bombs ignore chip damage but a hard impact (fall >~150px) sets them off
+    if(amt>300 && stats) stats.breakBody(b);
+    return;
+  }
+  b.hp-=amt*0.12;
   if(b.hp<=0 && stats) stats.breakBody(b);
 }
 export function stepWorld(world, dt) {
@@ -170,7 +175,8 @@ export function stepWorld(world, dt) {
           b.vx += ux*pull*sdt; b.vy += uy*pull*sdt;
           const vt=b.vx*tx+b.vy*ty, want=250;
           b.vx += tx*(want-vt)*2.2*sdt; b.vy += ty*(want-vt)*2.2*sdt;
-          if(d<r.radius*0.8 && Math.abs(vt)>120) b.orbiting+=sdt; else b.orbiting=Math.max(0,b.orbiting-sdt);
+          const spd=Math.abs(b.vx)+Math.abs(b.vy);
+          if(d<r.radius && spd>90) b.orbiting+=sdt; else b.orbiting=Math.max(0,b.orbiting-sdt*0.5);
         }
       }
       if(world.wind) b.vx += world.wind*sdt;
@@ -205,16 +211,17 @@ export function stepWorld(world, dt) {
       if(speed<70 && supported){ b.sleepT=(b.sleepT||0)+sdt; if(b.sleepT>0.13){ b.sleeping=true; b.vx=b.vy=b.av=0; } }
       else b.sleepT=0;
     }
-    // collisions iterative
+    // collisions: find contacts once per substep, then iterate the solver over them (3x cheaper)
     const bs=world.bodies;
-    for(let it=0;it<3;it++){
-      for(let i=0;i<bs.length;i++) for(let k=i+1;k<bs.length;k++){
-        const a=bs[i], b=bs[k]; if(a.inv===0&&b.inv===0) continue;
-        const dx=b.x-a.x, dy=b.y-a.y; const ra=(a.shape==='circle'||a.shape==='wheel')?a.r:Math.hypot(a.w,a.h)/2, rb=(b.shape==='circle'||b.shape==='wheel')?b.r:Math.hypot(b.w,b.h)/2; const rr=ra+rb+10;
-        if(dx*dx+dy*dy>rr*rr) continue;
-        const hit=collide(a,b); if(hit) solveContact(a,b,hit,world.stats);
-      }
+    const contacts=[];
+    for(let i=0;i<bs.length;i++) for(let k=i+1;k<bs.length;k++){
+      const a=bs[i], b=bs[k]; if(a.inv===0&&b.inv===0&&!a.sleeping&&!b.sleeping) { /* still skip */ }
+      if(a.inv===0&&b.inv===0) continue;
+      const dx=b.x-a.x, dy=b.y-a.y; const ra=(a.shape==='circle'||a.shape==='wheel')?a.r:Math.hypot(a.w,a.h)/2, rb=(b.shape==='circle'||b.shape==='wheel')?b.r:Math.hypot(b.w,b.h)/2; const rr=ra+rb+10;
+      if(dx*dx+dy*dy>rr*rr) continue;
+      const hit=collide(a,b); if(hit) contacts.push([a,b,hit]);
     }
+    for(let it=0;it<3;it++) for(const [a,b,hit] of contacts){ if(!bs.includes(a)||!bs.includes(b)) continue; solveContact(a,b,hit,world.stats); }
     // bombs fuse by impact handled in stats via check
   }
 }

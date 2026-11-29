@@ -22,8 +22,9 @@ export class World {
   clear(){ this.bodies=[]; this.joints=[]; this.rifts=[]; this.particles=[]; this.flags=[]; this.destruction=0; this.score=0; this.maxHeight=9999; this.challengeDone=false; this.orbitTimer=0; this.history=[]; }
   terrain(){
     this.staticBox(W/2,this.groundY+36,W,72,{color:'#43543e'});
-    // side walls invisible-ish bumpers
+    // side walls + ceiling (reverse gravity must not lose parts off the top)
     this.staticBox(-20,H/2,40,H*2,{color:'#2b3629'}); this.staticBox(W+20,H/2,40,H*2,{color:'#2b3629'});
+    this.staticBox(W/2,-30,W,40,{color:'#2b3629'});
   }
   // ---- Demo scene: castle + rover + rift, alive from first frame ----
   sceneCastle(){
@@ -66,6 +67,7 @@ export class World {
   }
   sceneBridge(){
     this.clear(); this.flags=[{x:1160,y:548,color:'#ff4757'}];
+    this.staticBox(W/2,-30,W,40,{color:'#2b3629'}); this.staticBox(-20,H/2,40,H*2,{color:'#2b3629'}); this.staticBox(W+20,H/2,40,H*2,{color:'#2b3629'});
     // cliffs with gap + a pit floor far below so the chasm reads clearly
     this.staticBox(240,this.groundY+36,480,72,{color:'#5d7050'});
     this.staticBox(1040,this.groundY+36,480,72,{color:'#5d7050'});
@@ -104,6 +106,7 @@ export class World {
   damageExplosion(b,amt){ if(b.isStatic) return; b.hp-=amt*0.55; if(b.hp<=0) this.breakBody(b); }
   breakBody(b){
     const i=this.bodies.indexOf(b); if(i<0) return; this.bodies.splice(i,1);
+    if(b.isBomb && !b._exploded){ b._exploded=true; this.explode(b.x,b.y,180); return; }
     if(this.onBreak) this.onBreak(b.matKey);
     this.joints=this.joints.filter(j=>j.a!==b&&j.b!==b);
     const pts=b.matKey==='glass'?90:b.matKey==='wood'?50:30; this.destruction+=pts; this.score+=pts;
@@ -111,26 +114,28 @@ export class World {
     this.floaters.push({x:b.x,y:b.y-20,text:'+'+pts,t:0,life:0.9,color:'#ffe08a'});
   }
   checkBombs(){
-    for(const b of [...this.bodies]) if(b.isBomb && (Math.abs(b.vx)+Math.abs(b.vy)>420)){ this.bodies.splice(this.bodies.indexOf(b),1); this.explode(b.x,b.y,180); }
+    // bombs detonate on hard IMPACT (via damage->breakBody), never just for falling fast
+    for(const b of [...this.bodies]) if(b.isBomb && (Math.abs(b.vx)+Math.abs(b.vy)>1500)){ this.bodies.splice(this.bodies.indexOf(b),1); this.explode(b.x,b.y,180); }
   }
   snapshot(){
-    const dyn=this.bodies.filter(b=>!b.isStatic);
-    return JSON.stringify({b:dyn.map(b=>[b.shape,b.x,b.y,b.angle,b.vx,b.vy,b.av,b.w,b.h,b.r,b.matKey,b.hp,b.isBomb?1:0,b.isBalloon?1:0]), j:this.joints.map(j=>[dyn.indexOf(j.a),dyn.indexOf(j.b),j.ax,j.ay,j.bx,j.by,j.rest,j.breakable?1:0]).filter(j=>j[0]>=0&&j[1]>=0), r:this.rifts, s:this.score, d:this.destruction});
+    // joints are stored by body ID so links to STATIC anchors (wrecking ball) survive a rewind too
+    const dyn=this.bodies.filter(b=>!b.isStatic||b.pinned);
+    return JSON.stringify({b:dyn.map(b=>[b.shape,b.x,b.y,b.angle,b.vx,b.vy,b.av,b.w,b.h,b.r,b.matKey,b.hp,b.isBomb?1:0,b.isBalloon?1:0,b.id,b.label||'',b.pinned?1:0,b.sleeping?1:0]), j:this.joints.map(j=>[j.a.id,j.b.id,j.ax,j.ay,j.bx,j.by,j.rest,j.breakable?1:0]), r:this.rifts, s:this.score, d:this.destruction});
   }
   restore(snap){
-    const d=JSON.parse(snap); const statics=this.bodies.filter(b=>b.isStatic);
+    const d=JSON.parse(snap); const statics=this.bodies.filter(b=>b.isStatic&&!b.pinned);
+    const byId=new Map(); for(const s of statics) byId.set(s.id,s);
     this.bodies=[...statics];
-    const dyn=d.b.map(a=>{ const b=makeBody(a[0],a[1],a[2],{w:a[7],h:a[8],r:a[9],mat:MATERIALS[a[10]],matKey:a[10],hp:a[11]}); b.angle=a[3]; b.vx=a[4]; b.vy=a[5]; b.av=a[6]; b.isBomb=!!a[12]; b.isBalloon=!!a[13]; return b; });
-    this.bodies.push(...dyn); const all=this.bodies;
-    // joints indices were into full list at snapshot time incl statics order — snapshot stored dyn-only indices offset by statics count is fragile; rebuild joints only between dyn bodies using stored indices as dyn indices
-    this.joints=d.j.filter(j=>j[0]>=0&&j[1]>=0).map(j=>({a:dyn[j[0]],b:dyn[j[1]],ax:j[2],ay:j[3],bx:j[4],by:j[5],rest:j[6],stiff:0.9,breakable:!!j[7],breakDist:34})).filter(j=>j.a&&j.b);
+    const dyn=d.b.map(a=>{ const b=makeBody(a[0],a[1],a[2],{w:a[7],h:a[8],r:a[9],mat:MATERIALS[a[10]],matKey:a[10],hp:a[11]}); b.angle=a[3]; b.vx=a[4]; b.vy=a[5]; b.av=a[6]; b.isBomb=!!a[12]; b.isBalloon=!!a[13]; b.id=a[14]; b.label=a[15]||undefined; if(a[16]){ b.pinned=true; b.isStatic=true; b.inv=0; b.invI=0; } if(a[17]) b.sleeping=true; byId.set(b.id,b); return b; });
+    this.bodies.push(...dyn);
+    this.joints=d.j.map(j=>({a:byId.get(j[0]),b:byId.get(j[1]),ax:j[2],ay:j[3],bx:j[4],by:j[5],rest:j[6],stiff:0.9,breakable:!!j[7],breakDist:34})).filter(j=>j.a&&j.b);
     this.rifts=d.r; this.score=d.s; this.destruction=d.d;
-    this.floaters.push({x:640,y:120,text:'⏪ REWOUND 10s',t:0,life:1.4,color:'#7ef0ff'});
+    this.floaters.push({x:640,y:120,text:'⏪ REWOUND!',t:0,life:1.4,color:'#7ef0ff'});
   }
   recordHistory(dt){
     this.histTimer+=dt; if(this.histTimer>0.12){ this.histTimer=0; this.history.push(this.snapshot()); if(this.history.length>84) this.history.shift(); }
   }
-  rewind(){ if(this.history.length>3){ const s=this.history[Math.max(0,this.history.length-60)]; this.history=[]; this.restore(s); } }
+  rewind(){ if(this.history.length>3){ const s=this.history[0]; this.history=[]; this.restore(s); } }
   update(dt){
     this.time+=dt;
     this.flash=Math.max(0,this.flash-dt*1.6);
@@ -151,7 +156,8 @@ export class World {
     this.checkBombs();
     // challenges
     if(this.challenge==='demolish' && this.destruction>=600) this.winChallenge('DEMOLITION COMPLETE!');
-    if(this.challenge==='tower' && this.maxHeight<240) this.winChallenge('SKY TOWER COMPLETE!');
+    // tower: a part must be STACKED above the line (slow, unsupported-by-rift) — orbiting debris must not auto-win it
+    if(this.challenge==='tower'){ for(const b of this.bodies){ if(b.isStatic||b.y>=240||!b.sleeping) continue; const inRift=this.rifts.some(r=>Math.hypot(r.x-b.x,r.y-b.y)<r.radius); if(!inRift){ this.winChallenge('SKY TOWER COMPLETE!'); break; } } }
     if(this.challenge==='bridge'){ for(const b of this.bodies) if(b.shape==='wheel'&&b.x>1120&&b.y<this.groundY) this.winChallenge('GAP RUNNER COMPLETE!'); }
     if(this.challenge==='orbit'){ const n=this.bodies.filter(b=>b.orbiting>0.4).length; if(n>=8){ this.orbitTimer+=dt; if(this.orbitTimer>1.2) this.winChallenge('ORBIT TRAP COMPLETE!'); } else this.orbitTimer=0; }
   }

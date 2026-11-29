@@ -40,15 +40,16 @@ $('bBoom').onclick=()=>{ const b=world.bodies.find(x=>x.isBomb); if(b){ world.bo
 $('bShake').onclick=()=>{ world.shake=16; for(const b of world.bodies) if(!b.isStatic){ b.vx+=(Math.random()-0.5)*160; b.vy-=Math.random()*140; } };
 $('grav').oninput=e=>{ world.gravity=parseFloat(e.target.value); };
 function pos(e){ const r=cv.getBoundingClientRect(); return { x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height }; }
-function bodyAt(p){ for(let i=world.bodies.length-1;i>=0;i--){ const b=world.bodies[i]; if(b.isStatic) continue; const dx=p.x-b.x, dy=p.y-b.y; if(Math.abs(dx)<Math.max(b.w/2,b.r)+6&&Math.abs(dy)<Math.max(b.h/2,b.r)+6) return b; } return null; }
+function bodyAt(p){ for(let i=world.bodies.length-1;i>=0;i--){ const b=world.bodies[i]; if(b.isStatic&&!b.pinned) continue; const dx=p.x-b.x, dy=p.y-b.y; if(Math.abs(dx)<Math.max(b.w/2,b.r)+6&&Math.abs(dy)<Math.max(b.h/2,b.r)+6) return b; } return null; }
+document.addEventListener('pointerdown',()=>initAudio());
 cv.addEventListener('pointerdown',e=>{ initAudio(); const p=pos(e); mouse=p;
-  if(tool==='drag'){ const b=bodyAt(p); if(b){ drag=b; b.sleeping=false; b.sleepT=0; dragOff={x:b.x-p.x,y:b.y-p.y}; b.vx=b.vy=b.av=0; } return; }
+  if(tool==='drag'){ const b=bodyAt(p); if(b&&!b.pinned){ drag=b; b.sleeping=false; b.sleepT=0; dragOff={x:b.x-p.x,y:b.y-p.y}; b.vx=b.vy=b.av=0; } return; }
   if(tool==='erase'){ const b=bodyAt(p); if(b){ world.spawnSparks(b.x,b.y,8,'#fff'); world.bodies.splice(world.bodies.indexOf(b),1);} world.rifts=world.rifts.filter(r=>Math.hypot(r.x-p.x,r.y-p.y)>40); return; }
   if(tool==='link'){ const b=bodyAt(p); if(b){ if(!linkFirst){ linkFirst=b; world.spawnSparks(b.x,b.y,5,'#ffe08a'); } else if(linkFirst!==b){ world.link(linkFirst,b,true); linkFirst=null; } } return; }
-  if(tool==='pin'){ const b=bodyAt(p); if(b){ b.inv=0; b.invI=0; b.isStatic=true; b.vx=b.vy=b.av=0; world.spawnSparks(b.x,b.y,6,'#7ef0ff'); } return; }
+  if(tool==='pin'){ const b=bodyAt(p); if(b){ b.inv=0; b.invI=0; b.isStatic=true; b.pinned=true; b.sleeping=false; b.vx=b.vy=b.av=0; world.spawnSparks(b.x,b.y,6,'#7ef0ff'); } return; }
   if(tool==='rift'){ world.rifts.push({x:p.x,y:p.y,radius:190,strength:1}); world.spawnSparks(p.x,p.y,20,'#7ef0ff'); banner('◌ RIFT PLACED — watch debris orbit it!'); return; }
   if(tool==='rain'){ for(let i=0;i<8;i++) world.ball(p.x+(Math.random()-0.5)*90,p.y-40-Math.random()*60,12+Math.random()*12,['rubber','glass','wood'][i%3]); return; }
-  if(tool==='bomb'){ world.add(makeBody('circle',p.x,p.y,{r:24,mat:MATERIALS.metal,matKey:'metal',bomb:true,hp:9999})); return; }
+  if(tool==='bomb'){ world.add(makeBody('circle',p.x,p.y,{r:24,mat:MATERIALS.metal,matKey:'metal',bomb:true,hp:40})); return; }
   if(tool==='box') world.box(p.x,p.y,46,46,matKey);
   if(tool==='ball') world.ball(p.x,p.y,23,matKey);
   if(tool==='plank') world.box(p.x,p.y,120,20,matKey);
