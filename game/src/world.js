@@ -31,16 +31,18 @@ export class World {
   // ---- Demo scene: castle + rover + rift, alive from first frame ----
   sceneCastle(){
     this.clear(); this.terrain();
-    this.flags=[{x:264,y:402,color:'#ff4757'},{x:428,y:402,color:'#ffa502'},{x:808,y:489,color:'#2ed573'}];
     const gy=this.groundY;
     // castle: two clean stacked towers + spanning plank + glass turrets (no spawn overlap)
     for(let row=0;row<4;row++){ const y=gy-20-row*40;
       this.box(280,y,80,40,'stone'); this.box(412,y,80,40,row%2?'wood':'stone'); }
     this.box(346,gy-160-13,212,26,'wood');
-    this.box(264,gy-186-30,36,60,'glass'); this.box(428,gy-186-30,36,60,'glass');
+    const tur1=this.box(264,gy-186-30,36,60,'glass'); const tur2=this.box(428,gy-186-30,36,60,'glass');
     this.box(346,gy-186-11,110,22,'metal',{label:'★ RIFT CASTLE ★'});
     // pyramid right
-    for(let row=0;row<4;row++){ const n=4-row, y=gy-20-row*40; for(let i=0;i<n;i++) this.box(880+i*48-row*24,y,44,38,row===3?'glass':'wood'); }
+    let pyrTop=null;
+    for(let row=0;row<4;row++){ const n=4-row, y=gy-20-row*40; for(let i=0;i<n;i++){ const bx=this.box(880+i*48-row*24,y,44,38,row===3?'glass':'wood'); if(row===3) pyrTop=bx; } }
+    // flags are TIED to their turret/top block: if the block falls or breaks, its flag goes with it
+    this.flags=[{body:tur1,dx:0,dy:-30,color:'#ff4757'},{body:tur2,dx:0,dy:-30,color:'#ffa502'},{body:pyrTop,dx:0,dy:-19,color:'#2ed573'}];
     // structures start asleep: rock-stable until a real hit, bomb or drag wakes them
     for(const b of this.bodies) if(!b.isStatic && (b.shape==='box')) { b.sleeping=true; b.vx=b.vy=b.av=0; }
     // rover vehicle centre-right on ground
@@ -68,7 +70,7 @@ export class World {
     return {body,w1,w2};
   }
   sceneBridge(){
-    this.clear(); this.flags=[{x:1160,y:548,color:'#ff4757'}];
+    this.clear(); this.flags=[];
     this.staticBox(W/2,-30,W,40,{color:'#2b3629'}); this.staticBox(-20,H/2,40,H*2,{color:'#2b3629'}); this.staticBox(W+20,H/2,40,H*2,{color:'#2b3629'});
     // cliffs with gap + a pit floor far below so the chasm reads clearly
     this.staticBox(240,this.groundY+36,480,72,{color:'#5d7050'});
@@ -76,7 +78,8 @@ export class World {
     this.staticBox(640,712,340,26,{color:'#1d2a1a'});
     // flag on right cliff
     this.staticBox(1160,this.groundY-50,10,100,{color:'#ddd'});
-    this.box(1185,this.groundY-92,52,26,'rubber',{label:'FLAG',color:'#ff4757'});
+    const flagBlk=this.box(1185,this.groundY-92,52,26,'rubber',{label:'FLAG',color:'#ff4757'});
+    this.flags=[{body:flagBlk,dx:-25,dy:-13,color:'#ff4757'}];
     // planks + rover on left
     for(let i=0;i<4;i++) this.box(430+i*8,this.groundY-120-i*2,150,18,'wood',{angle:0});
     for(let row=0;row<3;row++) this.box(120,this.groundY-22-row*44,70,42,'stone');

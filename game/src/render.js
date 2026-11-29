@@ -53,8 +53,8 @@ export function draw(ctx, world, W, H, t){
   // joints
   ctx.lineWidth=4;
   for(const j of world.joints){ const pa=local(j.a,j.ax,j.ay), pb=local(j.b,j.bx,j.by); ctx.strokeStyle=j.breakable?'#ffe08a':'#dfe6ee'; ctx.beginPath(); ctx.moveTo(pa.x,pa.y); ctx.lineTo(pb.x,pb.y); ctx.stroke(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(pa.x,pa.y,3.5,0,6.29); ctx.arc(pb.x,pb.y,3.5,0,6.29); ctx.fill(); }
-  // flags on poles (decor, wave in the wind)
-  for(const f of (world.flags||[])){ ctx.strokeStyle='#e8ecf2'; ctx.lineWidth=3.4; ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(f.x,f.y-34); ctx.stroke(); ctx.fillStyle=f.color; ctx.beginPath(); ctx.moveTo(f.x,f.y-34); ctx.quadraticCurveTo(f.x+13,f.y-32+Math.sin(t*6+f.x)*3,f.x+26,f.y-28+Math.sin(t*6+f.x+1)*4); ctx.quadraticCurveTo(f.x+13,f.y-22,f.x,f.y-20); ctx.closePath(); ctx.fill(); }
+  // flags on poles, tied to a real block: the flag flies where its block is, and dies with it
+  for(const f of (world.flags||[])){ if(!f.body||!world.bodies.includes(f.body)) continue; const fx=f.body.x+f.dx, fy=f.body.y+f.dy; ctx.strokeStyle='#e8ecf2'; ctx.lineWidth=3.4; ctx.beginPath(); ctx.moveTo(fx,fy); ctx.lineTo(fx,fy-34); ctx.stroke(); ctx.fillStyle=f.color; ctx.beginPath(); ctx.moveTo(fx,fy-34); ctx.quadraticCurveTo(fx+13,fy-32+Math.sin(t*6+fx)*3,fx+26,fy-28+Math.sin(t*6+fx+1)*4); ctx.quadraticCurveTo(fx+13,fy-22,fx,fy-20); ctx.closePath(); ctx.fill(); }
   // particles + floaters (smoke puffs rise and swell, sparks stay square)
   for(const p of world.particles){ ctx.globalAlpha=(1-p.t/p.life)*(p.smoke?0.4:1); ctx.fillStyle=p.color; if(p.smoke){ ctx.beginPath(); ctx.arc(p.x,p.y,p.size*(1+p.t*0.9),0,6.29); ctx.fill(); } else ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size); } ctx.globalAlpha=1;
   ctx.textAlign='center';

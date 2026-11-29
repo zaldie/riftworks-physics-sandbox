@@ -44,7 +44,7 @@ function bodyAt(p){ for(let i=world.bodies.length-1;i>=0;i--){ const b=world.bod
 document.addEventListener('pointerdown',()=>initAudio());
 cv.addEventListener('pointerdown',e=>{ initAudio(); const p=pos(e); mouse=p;
   if(tool==='drag'){ const b=bodyAt(p); if(b&&!b.pinned){ drag=b; b.sleeping=false; b.sleepT=0; dragOff={x:b.x-p.x,y:b.y-p.y}; b.vx=b.vy=b.av=0; } return; }
-  if(tool==='erase'){ const b=bodyAt(p); if(b){ world.spawnSparks(b.x,b.y,8,'#fff'); world.bodies.splice(world.bodies.indexOf(b),1);} world.rifts=world.rifts.filter(r=>Math.hypot(r.x-p.x,r.y-p.y)>40); return; }
+  if(tool==='erase'){ const b=bodyAt(p); if(b){ world.spawnSparks(b.x,b.y,8,'#fff'); world.bodies.splice(world.bodies.indexOf(b),1);} world.rifts=world.rifts.filter(r=>Math.hypot(r.x-p.x,r.y-p.y)>85); return; }
   if(tool==='link'){ const b=bodyAt(p); if(b){ if(!linkFirst){ linkFirst=b; world.spawnSparks(b.x,b.y,5,'#ffe08a'); banner('🔗 LINK: now click the second part'); } else if(linkFirst!==b){ world.link(linkFirst,b,true); linkFirst=null; } else { linkFirst=null; banner('🔗 LINK cancelled'); } } else if(linkFirst){ linkFirst=null; banner('🔗 LINK cancelled'); } return; }
   if(tool==='pin'){ const b=bodyAt(p); if(b){ b.inv=0; b.invI=0; b.isStatic=true; b.pinned=true; b.sleeping=false; b.vx=b.vy=b.av=0; world.spawnSparks(b.x,b.y,6,'#7ef0ff'); } return; }
   if(tool==='rift'){ world.rifts.push({x:p.x,y:p.y,radius:190,strength:1}); world.spawnSparks(p.x,p.y,20,'#7ef0ff'); banner('◌ RIFT PLACED — watch debris orbit it!'); return; }
