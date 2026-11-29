@@ -12,7 +12,9 @@ export class World {
     this.groundY=648;
   }
   spawnSparks(x,y,n,color){ for(let i=0;i<n;i++){ const a=Math.random()*6.28, sp=60+Math.random()*260; this.particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-60,life:0.5+Math.random()*0.5,t:0,color,size:2+Math.random()*3}); } }
-  add(b){ this.bodies.push(b); return b; }
+  add(b){ // hard part cap: past ~240 dynamic parts the solver can no longer hold 60fps — refuse politely instead of melting
+    if(!b.isStatic && this.bodies.filter(x=>!x.isStatic).length>=240){ this.floaters.push({x:640,y:110,text:'⚠ PART LIMIT (240) — erase something first!',t:0,life:1.6,color:'#ffd166'}); return b; }
+    this.bodies.push(b); return b; }
   mat(key){ return MATERIALS[key]; }
   box(x,y,w,h,key='wood',o={}){ return this.add(makeBody(o.shape||'box',x,y,{w,h,mat:MATERIALS[key],matKey:key,...o})); }
   ball(x,y,r,key='rubber',o={}){ return this.add(makeBody('circle',x,y,{r,mat:MATERIALS[key],matKey:key,...o})); }
@@ -62,7 +64,7 @@ export class World {
     this.joints.push({a:body,b:w2,ax:42,ay:14,bx:0,by:0,rest:16,stiff:1,breakable:false});
     const crate=this.box(x,y-36,52,38,'wood'); this.link(crate,body,false);
     const balloon=this.ball(x-30,y-110,26,'rubber',{isBalloon:true,color:'#ffcf3f'}); balloon.mat=MATERIALS.rubber;
-    this.joints.push({a:crate,b:balloon,ax:-10,ay:-16,bx:0,by:20,rest:44,stiff:0.6,breakable:true,breakDist:60});
+    this.joints.push({a:crate,b:balloon,ax:-10,ay:-16,bx:0,by:20,rest:44,stiff:0.6,breakable:false});
     return {body,w1,w2};
   }
   sceneBridge(){
@@ -138,6 +140,8 @@ export class World {
   rewind(){ if(this.history.length>3){ const s=this.history[0]; this.history=[]; this.restore(s); } }
   update(dt){
     this.time+=dt;
+    // safety net: a part that somehow leaves the world (or goes NaN) is vaporised with sparks — it must NEVER fall forever
+    for(const b of [...this.bodies]){ if(b.isStatic) continue; if(!isFinite(b.x)||!isFinite(b.y)||b.y>1200||b.y<-700||b.x<-700||b.x>1980){ this.bodies.splice(this.bodies.indexOf(b),1); this.joints=this.joints.filter(j=>j.a!==b&&j.b!==b); this.spawnSparks(Math.max(0,Math.min(1280,b.x||640)),Math.max(0,Math.min(700,b.y||300)),8,'#c0c8d8'); } }
     this.flash=Math.max(0,this.flash-dt*1.6);
     for(const r of this.rings){ r.t+=dt; r.r+=620*dt; } this.rings=this.rings.filter(r=>r.t<r.life);
     // motion trails for anything moving fast
@@ -159,7 +163,7 @@ export class World {
     // tower: a part must be STACKED above the line (slow, unsupported-by-rift) — orbiting debris must not auto-win it
     if(this.challenge==='tower'){ for(const b of this.bodies){ if(b.isStatic||b.y>=240||!b.sleeping) continue; const inRift=this.rifts.some(r=>Math.hypot(r.x-b.x,r.y-b.y)<r.radius); if(!inRift){ this.winChallenge('SKY TOWER COMPLETE!'); break; } } }
     if(this.challenge==='bridge'){ for(const b of this.bodies) if(b.shape==='wheel'&&b.x>1120&&b.y<this.groundY) this.winChallenge('GAP RUNNER COMPLETE!'); }
-    if(this.challenge==='orbit'){ const n=this.bodies.filter(b=>b.orbiting>0.4).length; if(n>=8){ this.orbitTimer+=dt; if(this.orbitTimer>1.2) this.winChallenge('ORBIT TRAP COMPLETE!'); } else this.orbitTimer=0; }
+    if(this.challenge==='orbit'){ const n=this.bodies.filter(b=>b.orbiting>0.4).length; if(n>=8){ this.orbitTimer+=dt; if(this.orbitTimer>3) this.winChallenge('ORBIT TRAP COMPLETE!'); } else this.orbitTimer=0; }
   }
   winChallenge(text){ if(this.challengeDone) return; this.challengeDone=true; this.score+=500; this.floaters.push({x:640,y:200,text:'🏆 '+text+'  +500',t:0,life:3.5,color:'#7CFC9A'}); this.spawnSparks(640,260,60,'#7CFC9A'); }
 }

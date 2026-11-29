@@ -171,7 +171,7 @@ export function stepWorld(world, dt) {
         const dx=r.x-b.x, dy=r.y-b.y, d=Math.hypot(dx,dy)||1;
         if(d<r.radius){
           const ux=dx/d, uy=dy/d, tx=-uy, ty=ux;
-          const pull=r.strength*(500+1500*Math.max(0,1-d/r.radius));
+          const pull=(r.strength??1)*(500+1500*Math.max(0,1-d/r.radius));
           b.vx += ux*pull*sdt; b.vy += uy*pull*sdt;
           const vt=b.vx*tx+b.vy*ty, want=250;
           b.vx += tx*(want-vt)*2.2*sdt; b.vy += ty*(want-vt)*2.2*sdt;
@@ -181,6 +181,10 @@ export function stepWorld(world, dt) {
       }
       if(world.wind) b.vx += world.wind*sdt;
       b.vx*= (1-0.02*sdt*10); b.av*= (1-0.4*sdt);
+      // hard speed caps: <= ~10px per substep for anything, so nothing can tunnel through floors or walls
+      const MAXV=1250; b.vx=Math.max(-MAXV,Math.min(MAXV,b.vx)); b.vy=Math.max(-MAXV,Math.min(MAXV,b.vy));
+      if(b.isBalloon) b.vy=Math.max(-170,b.vy);
+      b.av=Math.max(-12,Math.min(12,b.av));
       b.x+=b.vx*sdt; b.y+=b.vy*sdt; b.angle+=b.av*sdt;
     }
     // joints
